@@ -1,4 +1,4 @@
-﻿namespace PasteEx.Forms
+namespace PasteEx.Forms
 {
     partial class FormMain
     {
@@ -71,6 +71,7 @@
             resources.ApplyResources(this.cboExtension, "cboExtension");
             this.cboExtension.Name = "cboExtension";
             this.cboExtension.SelectedIndexChanged += new System.EventHandler(this.cboExtension_SelectedIndexChanged);
+            this.cboExtension.KeyDown += new System.Windows.Forms.KeyEventHandler(this.cboExtension_KeyDown);
             // 
             // lblExtension
             // 
@@ -291,4 +292,5 @@
         private System.Windows.Forms.ToolStripMenuItem newVersionAvailableToolStripMenuItem;
     }
 }
+
 

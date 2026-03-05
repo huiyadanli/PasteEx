@@ -1,7 +1,9 @@
-﻿using PasteEx.Core.History;
+using PasteEx.Core.History;
 using PasteEx.Core.Processor;
+using PasteEx.Util;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -111,13 +113,41 @@ namespace PasteEx.Core
         /// <param name="extension">file extension</param>
         public void Save(string path, string extension)
         {
+            bool saved = false;
             PasteResultHistoryHelper.EndRecord(extension);
-            foreach (BaseProcessor saver in savers)
+
+            try
             {
-                if (saver.SaveAs(path, extension))
+                string directory = Path.GetDirectoryName(path);
+                // 统一在入口保障目标目录存在，避免各处理器重复建目录
+                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 {
-                    break;
+                    Directory.CreateDirectory(directory);
                 }
+
+                foreach (BaseProcessor saver in savers)
+                {
+                    if (saver.SaveAs(path, extension))
+                    {
+                        saved = true;
+                        break;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex);
+                MessageBox.Show(Resources.Strings.TipSaveFailed + Environment.NewLine + ex.Message,
+                    Resources.Strings.TitleError, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
+            if (!saved)
+            {
+                // 没有任何处理器匹配时也要结束流程，防止调用方一直等待完成事件
+                Logger.Warning($"[Save] no processor can save extension '{extension}', path: {path}");
+                MessageBox.Show(Resources.Strings.TipSaveFailed,
+                    Resources.Strings.TitleError, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                OnSaveCompleted();
             }
         }
 
@@ -162,3 +192,4 @@ namespace PasteEx.Core
         }
     }
 }
+
