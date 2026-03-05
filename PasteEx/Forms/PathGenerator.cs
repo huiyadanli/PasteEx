@@ -37,7 +37,23 @@ namespace PasteEx.Forms
 
         public static string GenerateDefaultRelativePath(string pattern)
         {
+            if (string.IsNullOrWhiteSpace(pattern))
+            {
+                return null;
+            }
+
             string relativePath = GenerateWithPattern(pattern);
+            if (string.IsNullOrWhiteSpace(relativePath))
+            {
+                return null;
+            }
+
+            if (Path.IsPathRooted(relativePath))
+            {
+                // 文件名模式只允许相对路径片段，绝对路径会导致保存路径拼接错误
+                return null;
+            }
+
             if (relativePath.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
             {
                 return null;
@@ -73,7 +89,8 @@ namespace PasteEx.Forms
                                 {
                                     try
                                     {
-                                        if (p.Id == TopWndProcessID) {
+                                        if (p.Id == TopWndProcessID)
+                                        {
                                             sb.Append(p.ProcessName.ToString());
                                             break;
                                         }
@@ -84,7 +101,7 @@ namespace PasteEx.Forms
                                     }
                                 }
                             }
-                            
+
                             if (b_window)
                             {
                                 sb.Append(GetTopWindowText().ToString());
@@ -146,7 +163,8 @@ namespace PasteEx.Forms
             for (int i = 0; i <= 233; i++)
             {
                 string relativePath = defaultRelativePath + " (" + i + ")";
-                if (!File.Exists(Path.Combine(folder, defaultRelativePath + "." + extension)))
+                // 重名检测要检查当前候选名，而不是初始文件名
+                if (!File.Exists(Path.Combine(folder, relativePath + "." + extension)))
                 {
                     return relativePath;
                 }

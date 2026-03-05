@@ -1,4 +1,4 @@
-﻿using PasteEx.Core;
+using PasteEx.Core;
 using PasteEx.Util;
 using System;
 using System.IO;
@@ -118,8 +118,55 @@ namespace PasteEx.Forms
             btnSettings.Enabled = false;
             btnSave.Enabled = false;
 
-            string location = CurrentLocation.EndsWith("\\") ? CurrentLocation : CurrentLocation + "\\";
-            string path = location + txtFileName.Text + "." + cboExtension.Text;
+            string extension = (cboExtension.Text ?? string.Empty).Trim();
+            if (extension.StartsWith("."))
+            {
+                extension = extension.Substring(1);
+            }
+            if (string.IsNullOrEmpty(extension))
+            {
+                MessageBox.Show(this, Resources.Strings.TipSaveFailed,
+                    Resources.Strings.TitleError, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnChooseLocation.Enabled = true;
+                btnSettings.Enabled = true;
+                btnSave.Enabled = true;
+                return;
+            }
+            cboExtension.Text = extension;
+
+            string fileNameInput = (txtFileName.Text ?? string.Empty).Trim().Trim('"');
+            if (string.IsNullOrEmpty(fileNameInput))
+            {
+                MessageBox.Show(this, Resources.Strings.TipSaveFailed,
+                    Resources.Strings.TitleError, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnChooseLocation.Enabled = true;
+                btnSettings.Enabled = true;
+                btnSave.Enabled = true;
+                return;
+            }
+
+            string path;
+            try
+            {
+                // 文件名框支持两种输入：绝对路径（直接保存）和相对路径（基于当前目录）
+                if (Path.IsPathRooted(fileNameInput))
+                {
+                    path = Path.ChangeExtension(fileNameInput, extension);
+                }
+                else
+                {
+                    path = Path.ChangeExtension(Path.Combine(CurrentLocation, fileNameInput), extension);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, Resources.Strings.TipSaveFailed + Environment.NewLine + ex.Message,
+                    Resources.Strings.TitleError, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnChooseLocation.Enabled = true;
+                btnSettings.Enabled = true;
+                btnSave.Enabled = true;
+                return;
+            }
 
             if (File.Exists(path))
             {
@@ -127,7 +174,7 @@ namespace PasteEx.Forms
                     Resources.Strings.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (result == DialogResult.Yes)
                 {
-                    data.SaveAsync(path, cboExtension.Text);
+                    data.SaveAsync(path, extension);
                 }
                 else if (result == DialogResult.No)
                 {
@@ -139,7 +186,7 @@ namespace PasteEx.Forms
             }
             else
             {
-                data.SaveAsync(path, cboExtension.Text);
+                data.SaveAsync(path, extension);
             }
         }
 
@@ -239,6 +286,14 @@ namespace PasteEx.Forms
             }
         }
 
+        private void cboExtension_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                btnSave_Click(null, null);
+            }
+        }
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             // (keyData == (Keys.Control | Keys.S))
@@ -329,3 +384,4 @@ namespace PasteEx.Forms
         #endregion
     }
 }
+

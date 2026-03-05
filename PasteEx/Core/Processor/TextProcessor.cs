@@ -1,4 +1,4 @@
-﻿using PasteEx.Util;
+using PasteEx.Util;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -83,8 +83,21 @@ namespace PasteEx.Core.Processor
                     ResultObject = Data.Storage.GetData(DataFormats.Text);
                 }
             }
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, ResultObject as string, new UTF8Encoding(false));
+
+            string content = ResultObject as string;
+            if (content == null)
+            {
+                // 当前扩展名并非文本可保存类型，交由下一个处理器或上层兜底
+                return false;
+            }
+
+            string directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllText(path, content, new UTF8Encoding(false));
             OnSaveAsFileCompleted();
             return true;
         }
