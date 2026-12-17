@@ -53,8 +53,6 @@ namespace PasteEx.Core
 
         #region MonitorMode
 
-        private static ClipboardData monitorModeData;
-
         private static AppCopyFilter applicationCopyFilter;
 
         public static void StartMonitorMode()
@@ -62,8 +60,6 @@ namespace PasteEx.Core
             // Create temp folder if it does not exist, and clear it
             PathGenerator.InitMonitorTempFolder();
             PathGenerator.ClearMonitorTempFolder();
-
-            monitorModeData = new ClipboardData();
 
             applicationCopyFilter = AppCopyFilter.GetInstance();
 
@@ -82,27 +78,56 @@ namespace PasteEx.Core
 
         private static void ClipboardMonitor_OnClipboardChange(object sender)
         {
-            // 0. Clipboard owner white-black list
-            Process proc = Process.GetProcessById(Convert.ToInt32(sender));
-            CommandLine.Info("[Monitor] Clipboard Owner: " + proc.ProcessName + " - Process Id:" + proc.Id);
-
-            if (ApplicationHelper.GetCurrentProcessName() == proc.ProcessName)
-            {
-                return;
-            }
-            if (!applicationCopyFilter.Bypass(proc.ProcessName))
-            {
-                CommandLine.Warning("[Monitor] Intercept: " + proc.ProcessName);
-                return;
-            }
-
             if (!Properties.Settings.Default.autoImageToFileEnabled)
             {
                 return;
             }
 
-            // 1. Analyze
-            monitorModeData.Reload();
+            uint pid = (uint)sender;
+            if (pid == 0 || pid > int.MaxValue)
+            {
+                return;
+            }
+
+            // The clipboard owner can exit before we receive WM_CLIPBOARDUPDATE.
+            string owner;
+            try
+            {
+                using (Process proc = Process.GetProcessById((int)pid))
+                {
+                    owner = proc.ProcessName;
+                }
+            }
+            catch (ArgumentException) { return; }
+            catch (InvalidOperationException) { return; }
+            catch (System.ComponentModel.Win32Exception) { return; }
+
+            CommandLine.Info("[Monitor] Clipboard Owner: " + owner + " - Process Id:" + pid);
+            if (ApplicationHelper.GetCurrentProcessName() == owner)
+            {
+                return;
+            }
+            if (!applicationCopyFilter.Bypass(owner))
+            {
+                CommandLine.Warning("[Monitor] Intercept: " + owner);
+                return;
+            }
+
+            try
+            {
+                ProcessClipboardChange();
+            }
+            catch (System.Runtime.InteropServices.ExternalException ex)
+                when (ex.ErrorCode == unchecked((int)0x800401D0)) // CLIPBRD_E_CANT_OPEN
+            {
+                CommandLine.Warning("[Monitor] Clipboard busy, skipped this update.");
+            }
+        }
+
+        private static void ProcessClipboardChange()
+        {
+            // Keep each snapshot with its asynchronous save.
+            ClipboardData monitorModeData = new ClipboardData();
             string[] exts = monitorModeData.Analyze();
             if (exts == null || exts.Length == 0)
             {
@@ -120,7 +145,7 @@ namespace PasteEx.Core
                         string filePath = PathGenerator.GenerateMonitorAppendFilePath(exts[0]);
                         CommandLine.Info("[Monitor] Paste pictures into files: " + filePath);
 
-                        AppendFileToClipboard(filePath);
+                        AppendFileToClipboard(filePath, monitorModeData);
 
                         monitorModeData.SaveAsync(filePath, exts[0]);
                     }
@@ -140,7 +165,7 @@ namespace PasteEx.Core
 
         }
 
-        private static void AppendFileToClipboard(string filePath)
+        private static void AppendFileToClipboard(string filePath, ClipboardData monitorModeData)
         {
             DataObject newDataObject = ClipboardData.CloneDataObject(monitorModeData.Storage);
             newDataObject.SetData(DataFormats.FileDrop, true, new string[] { filePath });
